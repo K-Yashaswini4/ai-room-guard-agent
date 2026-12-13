@@ -1,89 +1,59 @@
-# 🛡️ AI Room Guard Agent
+# AI Room Guard Agent
 
-**An autonomous room-security assistant that listens, sees, and talks back.**
-Say *"protect my room"* and the agent watches your webcam, recognises trusted people, and confronts unknown visitors with a spoken, multi-level escalation dialogue — saving images and transcripts as evidence.
+A room-monitoring assistant that runs on a laptop webcam and microphone. Once armed by voice, it checks every face it sees against a set of enrolled users. If it finds someone it does not recognise, it questions them through a short spoken dialogue and escalates if the answers are unsatisfactory. The final level sounds an alarm and saves a frame and a transcript as evidence.
 
-> Course project · EE 782 (Advanced Topics in Machine Learning), IIT Bombay · Autumn 2025
+Course project, EE 782 (Advanced Topics in Machine Learning), IIT Bombay, Autumn 2025.
 
----
+## Overview
 
-## ✨ Features
+- **Voice control.** Saying "protect my room" arms the agent and "stop" disarms it (the `a` key also toggles it). Speech recognition runs on a separate thread so that the video loop is never blocked.
+- **Face recognition.** Trusted users are stored as 128-dimensional `face_recognition` (dlib) embeddings in `trusted_faces/<name>.npy`. A face counts as a match below a distance of 0.45. This threshold was chosen from the distance distributions of known and unknown faces.
+- **Escalation.** For an unknown face the agent speaks a prompt (Windows SAPI), listens to the reply and labels it as cooperative, refusing, suspicious or no response. It then either stands down or moves to the next level, up to three levels:
+  1. "Who are you and why are you here?"
+  2. "This is not your room. Leave now."
+  3. "Leave right now. I am recording this."
+- **Evidence.** At the last level an alarm plays, and a timestamped frame and the full dialogue transcript are written to `evidence/`.
+- **Local processing.** Video, face matching and speech synthesis all run on the machine, and no images are uploaded.
 
-| | |
+## Results
+
+| Component | Result |
 |---|---|
-| 🎙️ **Voice activation** | Toggle guard mode with "protect my room" / "stop" (or the `a` key). Speech recognition runs in its own thread so the camera never blocks. |
-| 🙂 **Face recognition** | Trusted users are enrolled as 128-d `face_recognition` (dlib) embeddings in `trusted_faces/<name>.npy`. A match threshold of **0.45** was calibrated from known/unknown distance distributions. |
-| 🗣️ **3-level escalation** | Unknown face → the agent speaks (Windows SAPI TTS), listens to the reply, classifies it (*cooperative / refusing / suspicious / no response*) and either stands down or escalates. |
-| 🚨 **Alarm + evidence** | At the final level an alarm plays and a timestamped frame and full dialogue transcript are written to `evidence/`. |
-| 🔒 **Runs locally** | Video, face matching and TTS all run on the machine; no images leave the device. |
+| Voice command recognition | 100% on the test command set |
+| Face recognition (enrolled vs. unknown) | Accuracy 0.90, precision 0.95, F1 0.913 |
 
-## 🧭 How it works
+`Report.ipynb` covers the evaluation under different lighting and camera angles. It also describes the integration problems that came up along the way: threading, threshold calibration and the change of TTS engine.
 
-```
- "protect my room" / 'a'
-          │
-          ▼
- ┌─────────────────────┐    known face    ┌──────────────────┐
- │ Webcam loop (OpenCV) │ ───────────────▶ │ keep monitoring  │
- │ detect → encode →   │                  └──────────────────┘
- │ match embeddings    │
- └─────────┬───────────┘
-           │ unknown face
-           ▼
- ┌─────────────────────────────────────────────┐
- │ Escalation (up to 3 levels)                  │
- │  L1  "Who are you and why are you here?"     │
- │  L2  "This is not your room. Leave now."     │
- │  L3  "Leave right now. I am recording this." │
- │  speak (SAPI) → listen (ASR) → judge reply   │
- └─────────┬───────────────────────────────────┘
-           ▼
-   stand down  ─or─  save frame + transcript, sound alarm
-```
+## Repository layout
 
-## 📊 Results
-
-| Module | Metric |
+| Path | Contents |
 |---|---|
-| Voice activation (command recognition) | 100% on the test command set |
-| Face recognition (enrolled vs. unknown) | Accuracy **0.90**, Precision **0.95**, F1 **0.913** |
+| `Milestone_1_2.ipynb` | Voice activation, face enrollment and evaluation |
+| `Milestone_3.py` | The complete agent |
+| `Report.ipynb` | Design notes, metrics and integration issues |
+| `REQUIREMENTS/` | `requirements.txt`, `alarm.wav` and a dlib wheel for Windows / Python 3.11 |
+| `trusted_faces/` | Enrolled face embeddings, one `.npy` file per user |
+| `VIDEOS/` | Demo and code walkthrough |
 
-Full evaluation across lighting/angle conditions and a write-up of integration challenges (threading, threshold calibration, TTS engine migration) are in [`Report.ipynb`](Report.ipynb).
+## Setup
 
-## 📁 Repository structure
-
-```
-├── Milestone_1_2.ipynb     # Voice activation + face enrollment & evaluation
-├── Milestone_3.py          # Full integrated agent (run this)
-├── Report.ipynb            # Design report, metrics, challenges
-├── REQUIREMENTS/           # requirements.txt, alarm.wav, dlib wheel (Win, Py3.11)
-├── trusted_faces/          # Enrolled face embeddings (.npy per user)
-└── VIDEOS/                 # Demo + code-walkthrough videos
-```
-
-## 🚀 Getting started
-
-> Tested on **Windows 10/11, Python 3.11** (uses Windows SAPI and `winsound`).
+Tested on Windows 10/11 with Python 3.11. The agent uses Windows SAPI and `winsound`, so it does not run on other platforms without changes.
 
 ```bash
 pip install REQUIREMENTS/dlib-19.24.1-cp311-cp311-win_amd64.whl
 pip install -r REQUIREMENTS/requirements.txt
 ```
 
-1. Enroll yourself by running the enrollment cells in `Milestone_1_2.ipynb` (press `s` to save embeddings).
+1. Enroll yourself with the enrollment cells in `Milestone_1_2.ipynb` (press `s` to save the embedding).
 2. Set `ALARM_FILE` in `Milestone_3.py` to `REQUIREMENTS/alarm.wav`.
-3. Run:
-   ```bash
-   python Milestone_3.py
-   ```
-4. Say **"protect my room"** to arm, **"stop"** to disarm.
+3. Run `python Milestone_3.py`. Say "protect my room" to arm and "stop" to disarm.
 
-## 🎥 Demo
+## Demo videos
 
-- Agent working + code explanation: see [`VIDEOS/`](VIDEOS/)
-- Milestone 1 video: [Google Drive](https://drive.google.com/file/d/1ZL3rC-L0zES1X_LUri9LVKItdQm0SIio/view?usp=sharing)
+- Agent demo and code explanation: [`VIDEOS/`](VIDEOS/)
+- Milestone 1: [Google Drive](https://drive.google.com/file/d/1ZL3rC-L0zES1X_LUri9LVKItdQm0SIio/view?usp=sharing)
 - Code walkthrough: [Google Drive](https://drive.google.com/file/d/1YYbtVik3EH-5FPo8l6rsuMbjJui_xlgu/view?usp=sharing)
 
-## 🧰 Tech stack
+## Dependencies
 
-`Python` · `OpenCV` · `face_recognition (dlib)` · `SpeechRecognition` · `Windows SAPI (pywin32)` · `NumPy` · `threading`
+Python, OpenCV, face_recognition (dlib), SpeechRecognition, pywin32 (SAPI), NumPy.
